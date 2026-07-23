@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+
+# Canonical non-mutating dispatcher. Caller-mutating actions are intercepted by
+# the shell function installed by shell/init.bash.
+
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 2) )); then
+    printf 'exatb: ERROR: Bash 4.2 or newer is required\n' >&2
+    exit 1
+fi
+
+_exatb_bin_dir=$(cd -P "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd) || {
+    printf 'exatb: ERROR: cannot resolve installation directory\n' >&2
+    exit 1
+}
+EXATB_ROOT=$(cd -P "$_exatb_bin_dir/.." 2>/dev/null && pwd) || {
+    printf 'exatb: ERROR: cannot resolve toolbox root\n' >&2
+    exit 1
+}
+EXATB_VERSION=0.1.0
+export EXATB_ROOT EXATB_VERSION
+unset _exatb_bin_dir
+
+# shellcheck disable=SC1091
+# shellcheck source=../lib/common.bash
+source "$EXATB_ROOT/lib/common.bash" || exit 1
+# shellcheck source=../lib/grid.bash
+# shellcheck disable=SC1091
+source "$EXATB_ROOT/lib/grid.bash" || exit 1
+# shellcheck source=../lib/registry.bash
+# shellcheck disable=SC1091
+source "$EXATB_ROOT/lib/registry.bash" || exit 1
+# shellcheck source=../lib/commands.bash
+# shellcheck disable=SC1091
+source "$EXATB_ROOT/lib/commands.bash" || exit 1
+
+_exatb_no_args() {
+    if (( $# != 0 )); then
+        _exatb_usage_error "unexpected argument(s): $*"
+        return 2
+    fi
+}
+
+_exatb_dispatch() {
+    local command=${1-help} subcommand
+    (( $# == 0 )) || shift
+
+    case $command in
+        help|-h|--help)
+            _exatb_no_args "$@" || return
+            _exatb_help
+            ;;
+        commands)
+            _exatb_no_args "$@" || return
+            _exatb_commands
+            ;;
+        version|-V|--version)
+            _exatb_no_args "$@" || return
+            printf 'exatb %s\n' "$EXATB_VERSION"
+            ;;
+        dbs)
+            _exatb_no_args "$@" || return
+            _exatb_cmd_dbs
+            ;;
+        nodes)
+            _exatb_no_args "$@" || return
+            _exatb_cmd_nodes
+            ;;
+        env)
+            _exatb_no_args "$@" || return
+            _exatb_cmd_env
+            ;;
+        doctor)
+            _exatb_no_args "$@" || return
+            _exatb_cmd_doctor
+            ;;
+        use)
+            if [[ ${1-} == --resolve ]]; then
+                shift
+                _exatb_cmd_use_resolve "$@"
+            else
+                _exatb_cmd_use_external "$@"
+            fi
+            ;;
+        alert)
+            subcommand=${1-}
+            [[ -n $subcommand ]] && shift
+            case $subcommand in
+                path)     _exatb_cmd_alert_path "$@" ;;
+                tail)     _exatb_cmd_alert_tail "$@" ;;
+                cd)       _exatb_cmd_alert_cd_external "$@" ;;
+                tail-all) _exatb_cmd_alert_tail_all "$@" ;;
+                *) _exatb_usage_error 'usage: exatb alert path|tail|cd|tail-all'; return 2 ;;
+            esac
+            ;;
+        dg)
+            subcommand=${1-}
+            [[ -n $subcommand ]] && shift
+            case $subcommand in
+                lag) _exatb_cmd_dg_lag "$@" ;;
+                *) _exatb_usage_error 'usage: exatb dg lag'; return 2 ;;
+            esac
+            ;;
+        sqlplus) _exatb_cmd_sqlplus "$@" ;;
+        sqlcl)   _exatb_cmd_sqlcl "$@" ;;
+        oratop)  _exatb_cmd_oratop "$@" ;;
+        db)
+            subcommand=${1-}
+            [[ -n $subcommand ]] && shift
+            case $subcommand in
+                status) _exatb_cmd_db_status "$@" ;;
+                *) _exatb_usage_error 'usage: exatb db status'; return 2 ;;
+            esac
+            ;;
+        services) _exatb_cmd_services "$@" ;;
+        adr)
+            subcommand=${1-}
+            [[ -n $subcommand ]] && shift
+            case $subcommand in
+                homes|problems|incidents) _exatb_cmd_adr "$subcommand" "$@" ;;
+                *) _exatb_usage_error 'usage: exatb adr homes|problems|incidents'; return 2 ;;
+            esac
+            ;;
+        patches) _exatb_cmd_patches "$@" ;;
+        _remote)
+            subcommand=${1-}
+            [[ -n $subcommand ]] && shift
+            case $subcommand in
+                alert-tail) _exatb_cmd_remote_alert_tail "$@" ;;
+                *) _exatb_usage_error 'invalid internal remote command'; return 2 ;;
+            esac
+            ;;
+        *)
+            _exatb_error "unknown command: $command"
+            printf 'Run exatb help for the command list.\n' >&2
+            return 2
+            ;;
+    esac
+}
+
+_exatb_dispatch "$@"
+exit $?
