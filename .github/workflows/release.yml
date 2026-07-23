@@ -1,0 +1,61 @@
+name: Create runtime release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, for example v1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out selected revision
+        uses: actions/checkout@v6
+
+      - name: Validate version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Version must look like v1.0.0"
+            exit 1
+          fi
+
+      - name: Build runtime archive
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          archive="exatb-runtime-${VERSION}.tar.gz"
+
+          git archive \
+            --format=tar.gz \
+            --prefix="exatb-runtime-${VERSION}/" \
+            --output="$archive" \
+            HEAD \
+            bin shell lib config sql completion README.md
+
+          sha256sum "$archive" > "${archive}.sha256"
+
+          echo "Archive contents:"
+          tar -tzf "$archive"
+
+      - name: Create release and upload archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          archive="exatb-runtime-${VERSION}.tar.gz"
+
+          gh release create "$VERSION" \
+            "$archive" \
+            "${archive}.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --generate-notes
