@@ -137,7 +137,8 @@ collision checks.
 | `sqlc` | `exatb sqlcl` | Connect through SQLcl as SYSDBA. |
 | `otop` | `exatb oratop` | Start OraTop as SYSDBA. |
 | `dbuse` | `exatb use` | Select a CDB environment. |
-| `dbstatus` | `exatb db status` | Show CRS database status. |
+| `dbstat` | `exatb db status` | Show CRS database status. |
+| `dbstatall` | `exatb db status --all` | Run `srvctl status database -d <ORACLE_UNQNAME> -v` for each valid `/home/oracle/*.env` file. |
 | `svcstatus` | `exatb services` | Show CRS service status. |
 | `adrproblems` | `exatb adr problems` | List ADR problems. |
 | `adrincidents` | `exatb adr incidents` | List ADR incidents. |

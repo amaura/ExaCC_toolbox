@@ -220,7 +220,7 @@ test_activation_and_idempotence() {
     source "$toolbox_root/shell/init.bash"
     shopt -q nullglob
     [[ $(type -t exatb) == function ]]
-    for name in dbs nodes tal cdal talall dglag sqlp sqlc otop dbuse dbstatus svcstatus adrproblems adrincidents patches; do
+    for name in dbs nodes tal cdal talall dglag sqlp sqlc otop dbuse dbstat dbstatall svcstatus adrproblems adrincidents patches; do
       alias "$name" >/dev/null 2>&1 || exit 20
     done
     [[ ${PATH%%:*} == "$toolbox_root/bin" ]]
@@ -448,12 +448,14 @@ test_crs_status_selection_options() {
     set -e
     toolbox_root=$1 oracle_home=$2 log_dir=$3 hr_home=$4 grid_home=$5
     source "$toolbox_root/shell/init.bash"
+    shopt -s expand_aliases
+    if alias dbstatus >/dev/null 2>&1; then exit 1; fi
     export ORACLE_UNQNAME=FIN_UNQ ORACLE_SID=FIN1 ORACLE_HOME="$oracle_home"
     export ORACLE_BASE=/u02/app/oracle TNS_ADMIN="$oracle_home/network/admin"
     export PATH="$grid_home/bin:$PATH"
-    EXATB_RECORD="$log_dir/db-default" exatb db status >"$log_dir/db-default.out"
+    EXATB_RECORD="$log_dir/db-default" dbstat >"$log_dir/db-default.out"
     EXATB_RECORD="$log_dir/db-one" exatb db status HR >"$log_dir/db-one.out"
-    EXATB_RECORD="$log_dir/db-all" exatb db status --all >/dev/null
+    EXATB_RECORD="$log_dir/db-all" dbstatall >/dev/null
     EXATB_RECORD="$log_dir/svc-default" exatb services >/dev/null
     EXATB_RECORD="$log_dir/svc-one" exatb services HR >"$log_dir/svc-one.out"
     EXATB_RECORD="$log_dir/svc-all" exatb services --all >/dev/null
@@ -475,12 +477,11 @@ test_crs_status_selection_options() {
   ' _ "$ROOT" "$oracle_home" "$log_dir" "$hr_home" "$grid_home" || return 1
 
   content=$(<"$log_dir/db-default")
-  assert_eq $'call\narg=status\narg=database\narg=-db\narg=FIN_UNQ\narg=-detail' "$content" || return 1
+  assert_eq $'call\narg=status\narg=database\narg=-d\narg=FIN_UNQ\narg=-v' "$content" || return 1
   content=$(<"$log_dir/db-one")
-  assert_eq $'call\narg=status\narg=database\narg=-db\narg=HR_UNQ\narg=-detail' "$content" || return 1
+  assert_eq $'call\narg=status\narg=database\narg=-d\narg=HR_UNQ\narg=-v' "$content" || return 1
   content=$(<"$log_dir/db-all")
-  assert_contains "$content" $'arg=-db\narg=FIN_UNQ' || return 1
-  assert_contains "$content" $'arg=-db\narg=HR_UNQ' || return 1
+  assert_eq $'call\narg=status\narg=database\narg=-d\narg=FIN_UNQ\narg=-v\ncall\narg=status\narg=database\narg=-d\narg=HR_UNQ\narg=-v' "$content" || return 1
   content=$(<"$log_dir/svc-default")
   assert_eq $'call\narg=status\narg=service\narg=-db\narg=FIN_UNQ' "$content" || return 1
   content=$(<"$log_dir/svc-one")
@@ -489,7 +490,7 @@ test_crs_status_selection_options() {
   assert_contains "$content" $'arg=-db\narg=FIN_UNQ' || return 1
   assert_contains "$content" $'arg=-db\narg=HR_UNQ' || return 1
   content=$(<"$log_dir/partial")
-  assert_eq $'call\narg=status\narg=database\narg=-db\narg=HR_UNQ\narg=-detail' "$content" || return 1
+  assert_eq $'call\narg=status\narg=database\narg=-d\narg=HR_UNQ\narg=-v' "$content" || return 1
   content=$(<"$log_dir/missing.err")
   assert_contains "$content" 'DB-home srvctl is not executable' || return 1
   content=$(<"$log_dir/db-default.out")

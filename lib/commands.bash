@@ -411,7 +411,7 @@ _exatb_cmd_db_status() {
         [[ -n $unq ]] || continue
         srvctl=$(_exatb_srvctl "$home") || { rc=$?; continue; }
         printf '\n== Database %s (%s) ==\n' "$cdb" "$unq"
-        LC_ALL=C ORACLE_HOME="$home" "$srvctl" status database -db "$unq" -detail || rc=$?
+        LC_ALL=C ORACLE_HOME="$home" "$srvctl" status database -d "$unq" -v || rc=$?
         q_srvctl=$(_exatb_shell_quote "$srvctl")
         q_unq=$(_exatb_shell_quote "$unq")
         printf 'NOT EXECUTED — reviewed CRS commands:\n'
