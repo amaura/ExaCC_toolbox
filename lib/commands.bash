@@ -369,7 +369,7 @@ _exatb_selected_databases() {
     case $# in
         0)
             _exatb_validate_loaded_env || return
-            printf '%s\t%s\n' '<current>' "$ORACLE_UNQNAME"
+            printf '%s\t%s\t%s\n' '<current>' "$ORACLE_UNQNAME" "$ORACLE_HOME"
             ;;
         1)
             if [[ $selector == --all ]]; then
@@ -382,7 +382,7 @@ _exatb_selected_databases() {
                         continue
                     }
                     IFS=$'\t' read -r unq sid home _ <<< "$values"
-                    printf '%s\t%s\n' "$base" "$unq"
+                    printf '%s\t%s\t%s\n' "$base" "$unq" "$home"
                     count=$((count + 1))
                 done < <(find "$env_dir" -maxdepth 1 -type f -name '*.env' -print | LC_ALL=C sort)
                 (( count > 0 )) || { _exatb_error 'no valid database env files found'; return 1; }
@@ -394,7 +394,7 @@ _exatb_selected_databases() {
                 }
                 IFS=$'\t' read -r unq sid home _ <<< "$values"
                 base=${file##*/}; base=${base%.env}
-                printf '%s\t%s\n' "$base" "$unq"
+                printf '%s\t%s\t%s\n' "$base" "$unq" "$home"
             fi
             ;;
         *)
@@ -405,13 +405,13 @@ _exatb_selected_databases() {
 }
 
 _exatb_cmd_db_status() {
-    local srvctl selected cdb unq rc=0 q_srvctl q_unq
+    local srvctl selected cdb unq home rc=0 q_srvctl q_unq
     selected=$(_exatb_selected_databases "$@") || return
-    srvctl=$(_exatb_srvctl) || return
-    while IFS=$'\t' read -r cdb unq; do
+    while IFS=$'\t' read -r cdb unq home; do
         [[ -n $unq ]] || continue
+        srvctl=$(_exatb_srvctl "$home") || { rc=$?; continue; }
         printf '\n== Database %s (%s) ==\n' "$cdb" "$unq"
-        LC_ALL=C "$srvctl" status database -db "$unq" -detail || rc=$?
+        LC_ALL=C ORACLE_HOME="$home" "$srvctl" status database -db "$unq" -detail || rc=$?
         q_srvctl=$(_exatb_shell_quote "$srvctl")
         q_unq=$(_exatb_shell_quote "$unq")
         printf 'NOT EXECUTED — reviewed CRS commands:\n'
@@ -422,13 +422,13 @@ _exatb_cmd_db_status() {
 }
 
 _exatb_cmd_services() {
-    local srvctl selected cdb unq rc=0 q_srvctl q_unq
+    local srvctl selected cdb unq home rc=0 q_srvctl q_unq
     selected=$(_exatb_selected_databases "$@") || return
-    srvctl=$(_exatb_srvctl) || return
-    while IFS=$'\t' read -r cdb unq; do
+    while IFS=$'\t' read -r cdb unq home; do
         [[ -n $unq ]] || continue
+        srvctl=$(_exatb_srvctl "$home") || { rc=$?; continue; }
         printf '\n== Services for %s (%s) ==\n' "$cdb" "$unq"
-        LC_ALL=C "$srvctl" status service -db "$unq" || rc=$?
+        LC_ALL=C ORACLE_HOME="$home" "$srvctl" status service -db "$unq" || rc=$?
         q_srvctl=$(_exatb_shell_quote "$srvctl")
         q_unq=$(_exatb_shell_quote "$unq")
         printf 'NOT EXECUTED — service command templates:\n'
@@ -576,7 +576,7 @@ _exatb_cmd_doctor() {
     if _exatb_validate_loaded_env >/dev/null 2>&1; then
         printf '  PASS  loaded Oracle env: %s / %s\n' "$ORACLE_UNQNAME" "$ORACLE_SID"
         for tool in "$ORACLE_HOME/bin/sqlplus" "$ORACLE_HOME/bin/dgmgrl" \
-                    "$ORACLE_HOME/bin/adrci" "$ORACLE_HOME/suptools/oratop/oratop" \
+                    "$ORACLE_HOME/bin/adrci" "$ORACLE_HOME/bin/srvctl" "$ORACLE_HOME/suptools/oratop/oratop" \
                     "$ORACLE_HOME/OPatch/opatch"; do
             if [[ -x $tool ]]; then
                 printf '  PASS  executable: %s\n' "$tool"
@@ -608,12 +608,6 @@ _exatb_cmd_doctor() {
     fi
     if grid_home=$(_exatb_grid_home 2>/dev/null); then
         printf '  PASS  Grid home: %s\n' "$grid_home"
-        if [[ -x $grid_home/bin/srvctl ]]; then
-            printf '  PASS  Grid-home srvctl\n'
-        else
-            printf '  FAIL  Grid-home srvctl missing\n'
-            failures=1
-        fi
         if local_node=$(_exatb_local_node 2>/dev/null) && nodes_output=$(_exatb_active_nodes 2>/dev/null); then
             printf '  PASS  Clusterware node discovery (local: %s)\n' "$local_node"
             if ssh_cmd=$(_exatb_resolve_tool ssh EXATB_SSH '' 2>/dev/null); then

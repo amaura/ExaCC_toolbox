@@ -33,10 +33,11 @@ testing.
 - [ ] After `exatb use CDB`, `exatb env` reports the five expected variables and
       `/u02/app/oracle` as `ORACLE_BASE`.
 - [ ] `exatb db status CDB` and `exatb db status --all` agree with the
-      discovered **Grid home's** `srvctl status database`; a different
-      DB-home `srvctl` is not selected.
+      selected database's **ORACLE_HOME** `srvctl status database`, including
+      when GI is 26ai and the database is 19c. GI-home `srvctl` is not selected.
 - [ ] `exatb services CDB` and `exatb services --all` agree with
-      `srvctl status service` and handle a database with no configured service.
+      each selected database's `ORACLE_HOME/bin/srvctl status service` and handle
+      a database with no configured service.
 - [ ] `exatb adr homes` agrees with `adrci show homes`; problem and incident
       output is scoped to the selected database and handles an empty result.
 - [ ] `exatb patches --db` identifies the selected DB home and its OPatch

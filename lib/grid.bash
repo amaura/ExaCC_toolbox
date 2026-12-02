@@ -63,16 +63,6 @@ _exatb_olsnodes() {
     printf '%s/bin/olsnodes\n' "$grid_home"
 }
 
-_exatb_srvctl() {
-    local grid_home
-    grid_home=$(_exatb_grid_home) || return
-    if [[ ! -x $grid_home/bin/srvctl ]]; then
-        _exatb_error "Grid-home srvctl is not executable: $grid_home/bin/srvctl"
-        return 127
-    fi
-    printf '%s/bin/srvctl\n' "$grid_home"
-}
-
 _exatb_validate_node_name() {
     case ${1-} in
         ''|.|..|*[!A-Za-z0-9_.-]*)

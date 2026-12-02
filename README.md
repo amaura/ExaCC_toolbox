@@ -105,6 +105,13 @@ descriptions. `exatb version` prints the toolbox version.
 | `exatb adr incidents` | List ADR incidents for the selected database. |
 | `exatb patches [--db\|--grid]` | Report DB and/or Grid Oracle-home patch inventories. |
 
+Database and service status always use the selected database's
+`$ORACLE_HOME/bin/srvctl`, including the printed start/stop command templates.
+With no selector, the loaded `ORACLE_HOME` is used; `CDB` and `--all` use the
+home from each database's env file. The command fails for a missing executable
+without falling back to GI or `PATH`. `exatb doctor` checks the loaded DB home's
+`srvctl` as well. This supports different GI and database versions.
+
 The usual alert trace directory is
 `/u02/app/oracle/diag/rdbms/<lowercase ORACLE_UNQNAME>/$ORACLE_SID/trace`.
 The toolbox derives the actual alert filename and verifies readability when the

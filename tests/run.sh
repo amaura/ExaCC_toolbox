@@ -425,40 +425,54 @@ test_alert_path_tail_lines_and_cd() {
 
 test_crs_status_selection_options() {
   local home="$TMP_ROOT/crs-home" env_dir="$TMP_ROOT/crs-env" oracle_home="$TMP_ROOT/crs-oracle-home"
-  local grid_home="$TMP_ROOT/crs-grid-home" log_dir="$TMP_ROOT/crs-logs" marker="$TMP_ROOT/db-srvctl-used" content
+  local hr_home="$TMP_ROOT/hr oracle home" grid_home="$TMP_ROOT/crs-grid-home"
+  local log_dir="$TMP_ROOT/crs-logs" marker="$TMP_ROOT/grid-srvctl-used" content db_home
   make_home "$home"
-  mkdir -p "$env_dir" "$oracle_home/network/admin" "$oracle_home/bin" "$grid_home/bin" "$log_dir"
+  mkdir -p "$env_dir" "$oracle_home/network/admin" "$oracle_home/bin" \
+    "$hr_home/network/admin" "$hr_home/bin" "$grid_home/bin" "$log_dir"
   write_env_file "$env_dir/FIN.env" FIN_UNQ FIN1 "$oracle_home"
-  write_env_file "$env_dir/HR.env" HR_UNQ HR1 "$oracle_home"
-  write_append_recorder "$grid_home/bin/srvctl"
+  write_env_file "$env_dir/HR.env" HR_UNQ HR1 "$hr_home"
+  for db_home in "$oracle_home" "$hr_home"; do
+    write_append_recorder "$db_home/bin/srvctl"
+    # Verify that srvctl receives its own home even when another DB is loaded.
+    printf '%s\n' '[[ $ORACLE_HOME == "${0%/bin/srvctl}" ]] || exit 98' >>"$db_home/bin/srvctl"
+  done
   {
     printf '%s\n' '#!/usr/bin/env bash'
-    printf '%s\n' 'printf used >"$EXATB_DB_SRVCTL_MARKER"'
+    printf '%s\n' 'printf used >"$EXATB_GRID_SRVCTL_MARKER"'
     printf '%s\n' 'exit 99'
-  } >"$oracle_home/bin/srvctl"
-  chmod +x "$oracle_home/bin/srvctl"
-  {
-    printf '%s\n' '#!/usr/bin/env bash'
-    printf '%s\n' '[[ ${1-} == -l ]] && { printf "%s\\n" node-a; exit; }'
-    printf '%s\n' 'printf "%s\\n" "node-a Active"'
-  } >"$grid_home/bin/olsnodes"
-  chmod +x "$grid_home/bin/olsnodes"
+  } >"$grid_home/bin/srvctl"
+  chmod +x "$grid_home/bin/srvctl"
   clean_bash "$home" EXATB_ENV_DIR="$env_dir" EXATB_GRID_HOME="$grid_home" \
-    EXATB_DB_SRVCTL_MARKER="$marker" -- -c '
-    toolbox_root=$1 oracle_home=$2 log_dir=$3
+    EXATB_GRID_SRVCTL_MARKER="$marker" -- -c '
+    set -e
+    toolbox_root=$1 oracle_home=$2 log_dir=$3 hr_home=$4 grid_home=$5
     source "$toolbox_root/shell/init.bash"
     export ORACLE_UNQNAME=FIN_UNQ ORACLE_SID=FIN1 ORACLE_HOME="$oracle_home"
     export ORACLE_BASE=/u02/app/oracle TNS_ADMIN="$oracle_home/network/admin"
-    EXATB_RECORD="$log_dir/db-default" exatb db status >/dev/null
-    EXATB_RECORD="$log_dir/db-one" exatb db status HR >/dev/null
-    [[ $ORACLE_UNQNAME == FIN_UNQ && $ORACLE_SID == FIN1 ]]
+    export PATH="$grid_home/bin:$PATH"
+    EXATB_RECORD="$log_dir/db-default" exatb db status >"$log_dir/db-default.out"
+    EXATB_RECORD="$log_dir/db-one" exatb db status HR >"$log_dir/db-one.out"
     EXATB_RECORD="$log_dir/db-all" exatb db status --all >/dev/null
-    EXATB_RECORD="$log_dir/svc-one" exatb services HR >/dev/null
-    [[ $ORACLE_UNQNAME == FIN_UNQ && $ORACLE_SID == FIN1 ]]
+    EXATB_RECORD="$log_dir/svc-default" exatb services >/dev/null
+    EXATB_RECORD="$log_dir/svc-one" exatb services HR >"$log_dir/svc-one.out"
     EXATB_RECORD="$log_dir/svc-all" exatb services --all >/dev/null
-    EXATB_RECORD="$log_dir/invalid" exatb db status HR extra >/dev/null 2>&1
-    [[ $? -eq 2 && ! -e $log_dir/invalid ]]
-  ' _ "$ROOT" "$oracle_home" "$log_dir" || return 1
+    [[ $ORACLE_UNQNAME == FIN_UNQ && $ORACLE_SID == FIN1 && $ORACLE_HOME == "$oracle_home" ]]
+    if EXATB_RECORD="$log_dir/invalid" exatb db status HR extra >/dev/null 2>&1; then exit 1; else
+      [[ $? -eq 2 && ! -e $log_dir/invalid ]]
+    fi
+    # A missing DB executable must never select GI or PATH; --all continues.
+    rm "$oracle_home/bin/srvctl"
+    if EXATB_RECORD="$log_dir/missing" exatb db status >/dev/null 2>"$log_dir/missing.err"; then exit 1; else
+      [[ $? -eq 127 && ! -e $log_dir/missing ]]
+    fi
+    if EXATB_RECORD="$log_dir/missing-svc" exatb services >/dev/null 2>&1; then exit 1; else
+      [[ $? -eq 127 && ! -e $log_dir/missing-svc ]]
+    fi
+    if EXATB_RECORD="$log_dir/partial" exatb db status --all >/dev/null 2>&1; then exit 1; else
+      [[ $? -eq 127 ]]
+    fi
+  ' _ "$ROOT" "$oracle_home" "$log_dir" "$hr_home" "$grid_home" || return 1
 
   content=$(<"$log_dir/db-default")
   assert_eq $'call\narg=status\narg=database\narg=-db\narg=FIN_UNQ\narg=-detail' "$content" || return 1
@@ -467,13 +481,25 @@ test_crs_status_selection_options() {
   content=$(<"$log_dir/db-all")
   assert_contains "$content" $'arg=-db\narg=FIN_UNQ' || return 1
   assert_contains "$content" $'arg=-db\narg=HR_UNQ' || return 1
+  content=$(<"$log_dir/svc-default")
+  assert_eq $'call\narg=status\narg=service\narg=-db\narg=FIN_UNQ' "$content" || return 1
   content=$(<"$log_dir/svc-one")
   assert_eq $'call\narg=status\narg=service\narg=-db\narg=HR_UNQ' "$content" || return 1
   content=$(<"$log_dir/svc-all")
   assert_contains "$content" $'arg=-db\narg=FIN_UNQ' || return 1
   assert_contains "$content" $'arg=-db\narg=HR_UNQ' || return 1
+  content=$(<"$log_dir/partial")
+  assert_eq $'call\narg=status\narg=database\narg=-db\narg=HR_UNQ\narg=-detail' "$content" || return 1
+  content=$(<"$log_dir/missing.err")
+  assert_contains "$content" 'DB-home srvctl is not executable' || return 1
+  content=$(<"$log_dir/db-default.out")
+  assert_contains "$content" "$oracle_home/bin/srvctl start database" || return 1
+  content=$(<"$log_dir/db-one.out")
+  assert_contains "$content" 'hr\ oracle\ home/bin/srvctl start database' || return 1
+  content=$(<"$log_dir/svc-one.out")
+  assert_contains "$content" 'hr\ oracle\ home/bin/srvctl start service' || return 1
   [[ ! -e $marker ]] || {
-    diagnose 'CRS status used the database-home srvctl instead of Grid-home srvctl'
+    diagnose 'CRS status used Grid-home srvctl instead of database-home srvctl'
     return 1
   }
 }

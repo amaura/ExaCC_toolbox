@@ -207,6 +207,16 @@ _exatb_resolve_tool() {
     return 127
 }
 
+# Resolve only from the selected database home; never fall back to GI or PATH.
+_exatb_srvctl() {
+    local home=${1:-${ORACLE_HOME-}}
+    if [[ $home != /* || ! -x $home/bin/srvctl ]]; then
+        _exatb_error "DB-home srvctl is not executable: $home/bin/srvctl"
+        return 127
+    fi
+    printf '%s/bin/srvctl\n' "$home"
+}
+
 _exatb_resolve_exact_tool() {
     local label=$1 override_name=$2 candidate=$3 override=
     override=${!override_name-}
