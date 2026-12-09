@@ -16,7 +16,7 @@ EXATB_ROOT=$(cd -P "$_exatb_bin_dir/.." 2>/dev/null && pwd) || {
     printf 'exatb: ERROR: cannot resolve toolbox root\n' >&2
     exit 1
 }
-EXATB_VERSION=0.1.0
+EXATB_VERSION=0.3.0
 export EXATB_ROOT EXATB_VERSION
 unset _exatb_bin_dir
 
