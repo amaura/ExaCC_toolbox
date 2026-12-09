@@ -1,5 +1,5 @@
 -- exatb-name: pdbs
--- exatb-description: List containers visible from the current container with open state and size.
+-- exatb-description: List visible containers by instance with open state and size.
 -- exatb-license: Pack-free
 
 column current_container format a7 heading CURRENT
@@ -10,15 +10,17 @@ column open_time         format a19
 column total_gb          format 9999990.00
 
 select case when con_id = to_number(sys_context('USERENV', 'CON_ID'))
+             and inst_id = to_number(sys_context('USERENV', 'INSTANCE'))
             then '*' end current_container,
        con_id,
        name,
+       inst_id,
        open_mode,
        restricted,
        to_char(open_time, 'YYYY-MM-DD HH24:MI:SS') open_time,
        round(total_size / power(1024, 3), 2) total_gb
-from v$containers
-order by con_id;
+from gv$containers
+order by con_id, inst_id;
 
 column current_container clear
 column name clear

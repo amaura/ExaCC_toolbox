@@ -197,7 +197,7 @@ The packaged shortcuts are:
 |---|---|
 | `@p` | List PDBs, prompt for a numbered choice, validate it, and change the current container. |
 | `@who` | Show current database, instance, container, and session identity. |
-| `@pdbs` | Summarize PDB open state and restrictions. |
+| `@pdbs` | Show PDB open state and restrictions by instance (`INST_ID`). |
 | `@sessions` | Show useful session details. |
 | `@locks` | Show blockers and waiters. |
 | `@longops` | Show monitored long-operation progress. |
