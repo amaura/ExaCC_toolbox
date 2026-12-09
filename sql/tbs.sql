@@ -26,8 +26,8 @@ join cdb_tablespaces t
  and t.tablespace_name = m.tablespace_name
 left join v$containers c
   on c.con_id = m.con_id
-order by m.used_percent desc,
-         m.con_id,
+order by m.con_id,
+         m.tablespace_size * t.block_size desc,
          m.tablespace_name;
 
 column con_name clear
