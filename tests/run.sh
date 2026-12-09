@@ -432,6 +432,7 @@ test_crs_status_selection_options() {
     "$hr_home/network/admin" "$hr_home/bin" "$grid_home/bin" "$log_dir"
   write_env_file "$env_dir/FIN.env" FIN_UNQ FIN1 "$oracle_home"
   write_env_file "$env_dir/HR.env" HR_UNQ HR1 "$hr_home"
+  chmod 770 "$env_dir/FIN.env" "$env_dir/HR.env"
   for db_home in "$oracle_home" "$hr_home"; do
     write_append_recorder "$db_home/bin/srvctl"
     # Verify that srvctl receives its own home even when another DB is loaded.

@@ -69,9 +69,9 @@ ORACLE_BASE      /u02/app/oracle
 `ORACLE_BASE` must be exactly `/u02/app/oracle`. `exatb use <CDB>` validates the
 file and required values, then sources that trusted file verbatim into the
 current shell. Env files must be regular, non-symlink files owned by the current
-user and not writable by group or others. Do not put unreviewed commands in an
-environment file. Commands that depend on a selected database fail clearly when
-this contract is not met.
+user. The default ExaCC file mode of `770` is supported. Do not put unreviewed
+commands in an environment file. Commands that depend on a selected database
+fail clearly when this contract is not met.
 
 ## Command inventory
 

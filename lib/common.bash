@@ -72,28 +72,9 @@ _exatb_validate_loaded_env() {
 }
 
 _exatb_assert_trusted_env_file() {
-    local file=$1 mode numeric
+    local file=$1
     if [[ ! -f $file || -L $file || ! -O $file ]]; then
         _exatb_error "environment file must be a regular, non-symlink file owned by the current user: $file"
-        return 1
-    fi
-    if mode=$(stat -c '%a' "$file" 2>/dev/null); then
-        :
-    elif mode=$(stat -f '%Lp' "$file" 2>/dev/null); then
-        :
-    else
-        _exatb_error "cannot inspect environment file permissions: $file"
-        return 1
-    fi
-    case $mode in
-        *[!0-7]*|'')
-            _exatb_error "unexpected permission mode for environment file: $file ($mode)"
-            return 1
-            ;;
-    esac
-    numeric=$((8#$mode))
-    if (( numeric & 0022 )); then
-        _exatb_error "environment file must not be group- or world-writable: $file ($mode)"
         return 1
     fi
 }
