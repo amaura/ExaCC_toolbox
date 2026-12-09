@@ -1,5 +1,5 @@
 -- exatb-name: locks
--- exatb-description: Show blocked sessions, their final blockers, and review-only kill commands.
+-- exatb-description: Show blocked sessions and their final blockers.
 -- exatb-license: Pack-free
 
 column waiting_user  format a16
@@ -27,23 +27,8 @@ left join gv$session b
 where w.final_blocking_session is not null
 order by w.seconds_in_wait desc;
 
-prompt
-prompt === NOT EXECUTED: exact blocker-session kill commands (review before use) ===
-column exatb_lock_command format a100 heading COMMAND
-
-select distinct
-       'ALTER SYSTEM KILL SESSION ''' || b.sid || ',' || b.serial# ||
-       ',@' || b.inst_id || ''' IMMEDIATE;' exatb_lock_command
-from gv$session w
-join gv$session b
-  on b.inst_id = w.final_blocking_instance
- and b.sid = w.final_blocking_session
-where w.final_blocking_session is not null
-order by exatb_lock_command;
-
 column waiting_user clear
 column waiting_event clear
 column waiting_sql clear
 column blocker_user clear
 column blocker_sql clear
-column exatb_lock_command clear

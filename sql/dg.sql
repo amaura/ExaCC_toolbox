@@ -47,11 +47,6 @@ select name,
 from v$dataguard_stats
 order by name;
 
-prompt
-prompt === NOT EXECUTED: broker investigation commands ===
-prompt dgmgrl / "show configuration verbose"
-prompt dgmgrl / "show configuration lag"
-
 column db_unique_name clear
 column database_role clear
 column open_mode clear

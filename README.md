@@ -6,11 +6,6 @@ Service (ExaCS) database VMs. It makes routine discovery, alert-log, Data Guard,
 SQL, ADR, patch, service, and instance checks consistent without changing the
 Oracle installation.
 
-The toolbox is deliberately read-oriented. A command that prints a possible
-remediation never executes it. Fully known values are rendered as exact commands;
-anything incomplete is visibly marked as a template with placeholders for the
-operator to review.
-
 ## Requirements and activation
 
 - Bash 4.2 or newer.
@@ -106,7 +101,7 @@ descriptions. `exatb version` prints the toolbox version.
 | `exatb patches [--db\|--grid]` | Report DB and/or Grid Oracle-home patch inventories. |
 
 Database and service status always use the selected database's
-`$ORACLE_HOME/bin/srvctl`, including the printed start/stop command templates.
+`$ORACLE_HOME/bin/srvctl`.
 With no selector, the loaded `ORACLE_HOME` is used; `CDB` and `--all` use the
 home from each database's env file. The command fails for a missing executable
 without falling back to GI or `PATH`. `exatb doctor` checks the loaded DB home's

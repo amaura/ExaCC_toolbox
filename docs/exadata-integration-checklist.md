@@ -43,7 +43,6 @@ testing.
 - [ ] `exatb patches --db` identifies the selected DB home and its OPatch
       inventory; `--grid` identifies the Grid home. The unqualified command
       reports both without changing either home.
-- [ ] Any suggested remediation is displayed only; no suggestion is executed.
 
 ## Alert logs and remote cleanup
 

@@ -494,11 +494,11 @@ test_crs_status_selection_options() {
   content=$(<"$log_dir/missing.err")
   assert_contains "$content" 'DB-home srvctl is not executable' || return 1
   content=$(<"$log_dir/db-default.out")
-  assert_contains "$content" "$oracle_home/bin/srvctl start database" || return 1
+  assert_eq $'\n== Database <current> (FIN_UNQ) ==' "$content" || return 1
   content=$(<"$log_dir/db-one.out")
-  assert_contains "$content" 'hr\ oracle\ home/bin/srvctl start database' || return 1
+  assert_eq $'\n== Database HR (HR_UNQ) ==' "$content" || return 1
   content=$(<"$log_dir/svc-one.out")
-  assert_contains "$content" 'hr\ oracle\ home/bin/srvctl start service' || return 1
+  assert_eq $'\n== Services for HR (HR_UNQ) ==' "$content" || return 1
   [[ ! -e $marker ]] || {
     diagnose 'CRS status used Grid-home srvctl instead of database-home srvctl'
     return 1

@@ -26,12 +26,6 @@ select file_type,
 from v$flash_recovery_area_usage
 order by percent_space_used desc;
 
-prompt
-prompt === NOT EXECUTED: investigation commands ===
-prompt RMAN> SHOW ALL;
-prompt RMAN> REPORT OBSOLETE;
-prompt RMAN> LIST ARCHIVELOG ALL;
-
 column name clear
 column limit_gb clear
 column used_gb clear

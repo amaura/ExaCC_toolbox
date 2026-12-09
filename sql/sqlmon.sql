@@ -1,5 +1,5 @@
 -- exatb-name: sqlmon
--- exatb-description: List recent Real-Time SQL Monitoring executions and exact report queries.
+-- exatb-description: List recent Real-Time SQL Monitoring executions.
 -- exatb-license: Tuning Pack
 
 column username       format a16
@@ -34,26 +34,6 @@ from (
 )
 where rownum <= 50;
 
-prompt
-prompt === NOT EXECUTED: exact text-report queries for listed executions ===
-column exatb_sqlmon_command format a240 heading COMMAND
-
-select 'SELECT DBMS_SQLTUNE.REPORT_SQL_MONITOR(' ||
-       'sql_id => ''' || sql_id || ''', ' ||
-       'sql_exec_id => ' || sql_exec_id || ', ' ||
-       'sql_exec_start => TO_DATE(''' ||
-       to_char(sql_exec_start, 'YYYY-MM-DD HH24:MI:SS') ||
-       ''',''YYYY-MM-DD HH24:MI:SS''), ' ||
-       'inst_id => ' || inst_id || ', ' ||
-       'type => ''TEXT'', report_level => ''ALL'') FROM dual;'
-       exatb_sqlmon_command
-from gv$sql_monitor
-where sql_exec_start >= sysdate - 1/24
-  and sql_id is not null
-  and sql_exec_id is not null
-  and px_server# is null
-order by sql_exec_start desc;
-
 column username clear
 column status clear
 column sql_id clear
@@ -62,4 +42,3 @@ column elapsed_s clear
 column cpu_s clear
 column read_gb clear
 column sql_text clear
-column exatb_sqlmon_command clear

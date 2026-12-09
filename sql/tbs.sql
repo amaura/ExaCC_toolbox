@@ -30,38 +30,6 @@ order by m.used_percent desc,
          m.con_id,
          m.tablespace_name;
 
-prompt
-prompt === NOT EXECUTED: capacity-remediation templates (supply storage-specific values) ===
-column exatb_tbs_template format a220 heading TEMPLATE
-
-select '-- TEMPLATE: ALTER SESSION SET CONTAINER = ' ||
-       case when c.name is not null then
-         dbms_assert.enquote_name('"' || replace(c.name, '"', '""') || '"')
-       else '<TARGET_CONTAINER>' end || '; ' ||
-       case t.bigfile
-         when 'YES' then
-           'ALTER TABLESPACE ' ||
-           dbms_assert.enquote_name('"' || replace(t.tablespace_name, '"', '""') || '"') ||
-           ' RESIZE <new_size_gb>G;'
-         else
-           'ALTER TABLESPACE ' ||
-           dbms_assert.enquote_name('"' || replace(t.tablespace_name, '"', '""') || '"') ||
-           ' ADD DATAFILE ''<ASM_or_file_name>'' SIZE <size_gb>G AUTOEXTEND ON;'
-       end exatb_tbs_template
-from cdb_tablespaces t
-left join v$containers c
-  on c.con_id = t.con_id
-where t.contents = 'PERMANENT'
-  and t.status = 'ONLINE'
-  and exists (
-        select 1
-        from cdb_tablespace_usage_metrics m
-        where m.con_id = t.con_id
-          and m.tablespace_name = t.tablespace_name
-          and m.used_percent >= 80
-      )
-order by t.con_id, t.tablespace_name;
-
 column con_name clear
 column tablespace_name clear
 column contents clear
@@ -70,4 +38,3 @@ column bigfile clear
 column used_gb clear
 column max_gb clear
 column used_pct clear
-column exatb_tbs_template clear

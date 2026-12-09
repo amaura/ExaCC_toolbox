@@ -142,13 +142,11 @@ _exatb_cmd_env() {
 }
 
 _exatb_cmd_use_external() {
-    local cdb=${1-} file quoted
+    local cdb=${1-} file
     [[ $# -eq 1 ]] || { _exatb_usage_error 'usage: exatb use <CDB>'; return 2; }
     file=$(_exatb_resolve_env_file "$cdb") || return
     _exatb_validate_env_file "$file" || return
-    quoted=$(_exatb_shell_quote "$file")
     _exatb_error 'use must run in the shell activated by source shell/init.bash'
-    printf 'NOT EXECUTED — run in the current shell:\n  source %s\n' "$quoted" >&2
     return 1
 }
 
@@ -405,35 +403,25 @@ _exatb_selected_databases() {
 }
 
 _exatb_cmd_db_status() {
-    local srvctl selected cdb unq home rc=0 q_srvctl q_unq
+    local srvctl selected cdb unq home rc=0
     selected=$(_exatb_selected_databases "$@") || return
     while IFS=$'\t' read -r cdb unq home; do
         [[ -n $unq ]] || continue
         srvctl=$(_exatb_srvctl "$home") || { rc=$?; continue; }
         printf '\n== Database %s (%s) ==\n' "$cdb" "$unq"
         LC_ALL=C ORACLE_HOME="$home" "$srvctl" status database -d "$unq" -v || rc=$?
-        q_srvctl=$(_exatb_shell_quote "$srvctl")
-        q_unq=$(_exatb_shell_quote "$unq")
-        printf 'NOT EXECUTED — reviewed CRS commands:\n'
-        printf '  %s start database -db %s\n' "$q_srvctl" "$q_unq"
-        printf '  %s stop database -db %s -stopoption immediate\n' "$q_srvctl" "$q_unq"
     done <<< "$selected"
     return "$rc"
 }
 
 _exatb_cmd_services() {
-    local srvctl selected cdb unq home rc=0 q_srvctl q_unq
+    local srvctl selected cdb unq home rc=0
     selected=$(_exatb_selected_databases "$@") || return
     while IFS=$'\t' read -r cdb unq home; do
         [[ -n $unq ]] || continue
         srvctl=$(_exatb_srvctl "$home") || { rc=$?; continue; }
         printf '\n== Services for %s (%s) ==\n' "$cdb" "$unq"
         LC_ALL=C ORACLE_HOME="$home" "$srvctl" status service -db "$unq" || rc=$?
-        q_srvctl=$(_exatb_shell_quote "$srvctl")
-        q_unq=$(_exatb_shell_quote "$unq")
-        printf 'NOT EXECUTED — service command templates:\n'
-        printf '  %s start service -db %s -service <SERVICE_NAME>\n' "$q_srvctl" "$q_unq"
-        printf '  %s stop service -db %s -service <SERVICE_NAME>\n' "$q_srvctl" "$q_unq"
     done <<< "$selected"
     return "$rc"
 }
@@ -448,7 +436,7 @@ _exatb_adr_home() {
 }
 
 _exatb_cmd_adr() {
-    local action=$1 adrci home rc=0 q_adrci q_home
+    local action=$1 adrci home rc=0
     shift
     [[ $# -eq 0 ]] || { _exatb_usage_error "usage: exatb adr $action"; return 2; }
     case $action in
@@ -465,28 +453,19 @@ _exatb_cmd_adr() {
             adrci=$(_exatb_resolve_exact_tool adrci EXATB_ADRCI "$ORACLE_HOME/bin/adrci") || return
             home=$(_exatb_adr_home) || return
             "$adrci" "exec=set homepath $home; show problem" || rc=$?
-            q_adrci=$(_exatb_shell_quote "$adrci")
-            q_home=$(_exatb_shell_quote "$home")
-            printf '\nNOT EXECUTED — ADRCI command templates:\n'
-            printf '  %s "exec=set homepath %s; ips create package problem <PROBLEM_ID>"\n' "$q_adrci" "$q_home"
-            printf '  %s "exec=set homepath %s; purge -age <MINUTES> -type TRACE"\n' "$q_adrci" "$q_home"
             ;;
         incidents)
             _exatb_validate_loaded_env || return
             adrci=$(_exatb_resolve_exact_tool adrci EXATB_ADRCI "$ORACLE_HOME/bin/adrci") || return
             home=$(_exatb_adr_home) || return
             "$adrci" "exec=set homepath $home; show incident" || rc=$?
-            q_adrci=$(_exatb_shell_quote "$adrci")
-            q_home=$(_exatb_shell_quote "$home")
-            printf '\nNOT EXECUTED — ADRCI command template:\n'
-            printf '  %s "exec=set homepath %s; ips create package incident <INCIDENT_ID>"\n' "$q_adrci" "$q_home"
             ;;
     esac
     return "$rc"
 }
 
 _exatb_cmd_patches() {
-    local mode=both db_opatch grid_home grid_opatch rc=0 q_tool q_home
+    local mode=both db_opatch grid_home grid_opatch rc=0
     case $# in
         0) ;;
         1)
@@ -505,9 +484,6 @@ _exatb_cmd_patches() {
         db_opatch=$(_exatb_resolve_exact_tool 'DB-home OPatch' EXATB_OPATCH "$ORACLE_HOME/OPatch/opatch") || rc=$?
         if [[ -n $db_opatch ]]; then
             "$db_opatch" lspatches || rc=$?
-            q_tool=$(_exatb_shell_quote "$db_opatch")
-            q_home=$(_exatb_shell_quote "$ORACLE_HOME")
-            printf 'NOT EXECUTED — detailed inventory command:\n  %s lsinventory -detail -oh %s\n' "$q_tool" "$q_home"
         fi
     fi
 
@@ -517,9 +493,6 @@ _exatb_cmd_patches() {
         grid_opatch=$grid_home/OPatch/opatch
         if [[ -x $grid_opatch ]]; then
             "$grid_opatch" lspatches || rc=$?
-            q_tool=$(_exatb_shell_quote "$grid_opatch")
-            q_home=$(_exatb_shell_quote "$grid_home")
-            printf 'NOT EXECUTED — detailed inventory command:\n  %s lsinventory -detail -oh %s\n' "$q_tool" "$q_home"
         else
             _exatb_error "Grid OPatch is not executable: $grid_opatch"
             rc=127
@@ -532,7 +505,7 @@ _exatb_cmd_patches() {
 }
 
 _exatb_cmd_doctor() {
-    local failures=0 grid_home env_dir file_count=0 invalid_files=0 file source_cmd
+    local failures=0 grid_home env_dir file_count=0 invalid_files=0 file
     local user_sql expected_sql_prefix tool local_node nodes_output node ssh_cmd remote_check
     printf 'ExaCC toolbox doctor\n'
     printf '  PASS  Bash %s\n' "$BASH_VERSION"
@@ -637,20 +610,5 @@ _exatb_cmd_doctor() {
         failures=1
     fi
 
-    printf '\nNOT EXECUTED — suggested shell commands:\n'
-    source_cmd=$(_exatb_shell_quote "$EXATB_ROOT/shell/init.bash")
-    if [[ -z ${EXATB_ACTIVE_ROOT-} || $EXATB_ACTIVE_ROOT != "$EXATB_ROOT" ]]; then
-        printf '  source %s\n' "$source_cmd"
-    fi
-    if ! _exatb_validate_loaded_env >/dev/null 2>&1; then
-        if (( file_count == 1 && invalid_files == 0 )); then
-            while IFS= read -r file; do
-                tool=${file##*/}; tool=${tool%.env}
-                printf '  exatb use %s\n' "$(_exatb_shell_quote "$tool")"
-            done < <(find "$env_dir" -maxdepth 1 -type f -name '*.env' -print)
-        else
-            printf '  # Repair/select a trusted env file, then run: exatb use <CDB>\n'
-        fi
-    fi
     return "$failures"
 }
